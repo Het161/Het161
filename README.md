@@ -6,7 +6,7 @@
 <p align="center">
   <a href="https://buildbyhet.vercel.app/"><img src="https://img.shields.io/badge/Portfolio-buildbyhet.vercel.app-8B5CF6?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"></a>
   <a href="https://www.linkedin.com/in/hetkumar-sanjaykumar-patel-54730933b/"><img src="https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
-  <a href="mailto:het@buildbyhet.me"><img src="https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Email"></a>
+  <a href="mailto:hetpatelsk@gmail.com"><img src="https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Email"></a>
   <a href="https://instagram.com/hetpatel0812"><img src="https://img.shields.io/badge/Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram"></a>
   <!-- Drop resume.pdf into this repo, then uncomment the line below to publish it:
   <a href="./resume.pdf"><img src="https://img.shields.io/badge/Résumé-PDF-22C55E?style=for-the-badge&logo=readdotcv&logoColor=white" alt="Résumé"></a>
@@ -23,7 +23,7 @@
 | **Available** | Immediately for internships & contract work · part-time alongside coursework |
 | **Location** | Ahmedabad, India 🇮🇳 · open to remote and relocation |
 | **Strongest in** | Next.js · TypeScript · Node/Express · PostgreSQL + Prisma · production LLM APIs |
-| **Reach me** | [het@buildbyhet.me](mailto:het@buildbyhet.me) · [LinkedIn](https://www.linkedin.com/in/hetkumar-sanjaykumar-patel-54730933b/) · usually reply within a day |
+| **Reach me** | [hetpatelsk@gmail.com](mailto:hetpatelsk@gmail.com) · [LinkedIn](https://www.linkedin.com/in/hetkumar-sanjaykumar-patel-54730933b/) · usually reply within a day |
 
 ---
 
@@ -38,7 +38,7 @@ I care about shipping things that actually work — clean architecture, producti
 - 🏗️ **Shipped:** 25+ production features in a completed internship · **7 live client websites** · 19+ builds across 16 industries
 - 🤝 **Building with teams:** on-site finals at Odoo India HQ (Odoo Hackathon 2026), ISRO's Bharatiya Antariksh Hackathon, Smart India Hackathon 2026, the Gujarat Police Innovation Challenge and SEMICON India — shared repos, PR-reviewed workflows, commits into teammates' repositories
 - 🌱 **Deepening:** Data Structures & Algorithms (Java) and system-design fundamentals
-- 📫 **Reach me:** het@buildbyhet.me · [buildbyhet.vercel.app](https://buildbyhet.vercel.app/)
+- 📫 **Reach me:** hetpatelsk@gmail.com · [buildbyhet.vercel.app](https://buildbyhet.vercel.app/)
 
 ---
 
