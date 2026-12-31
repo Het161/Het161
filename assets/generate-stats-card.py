@@ -6,8 +6,15 @@ refreshed by .github/workflows/stats.yml, so it cannot 503 on the README.
 
 Usage:  python3 assets/generate-stats-card.py [username]
 Env:    GITHUB_TOKEN (optional locally, provided in Actions) raises the rate limit.
+
+Commit totals: a token that belongs to the user (the STATS_TOKEN secret in
+Actions, or `GITHUB_TOKEN=$(gh auth token)` locally) can read private repos, so
+it recounts public and private commits. The default Actions token sees public
+repos only; it recounts those and keeps the private total from the last full
+count in commit-stats.json. Only totals are saved, never private repo names.
 """
-import json, math, os, sys, urllib.request, urllib.error
+import json, math, os, re, sys, urllib.request, urllib.error
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from importlib import import_module
@@ -20,6 +27,7 @@ MONO = "'JetBrains Mono','SFMono-Regular',Consolas,monospace"
 KX, KY, KZ = math.cos(math.radians(30)), 0.30, 0.62
 USER = sys.argv[1] if len(sys.argv) > 1 else "Het161"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "github-stats-3d.svg")
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "commit-stats.json")
 
 LANG_COLORS = {
     "TypeScript": "#3178c6", "JavaScript": "#f1e05a", "Python": "#3572A5", "HTML": "#e34c26",
@@ -71,26 +79,89 @@ def float_anim(dy=6, dur=4.0, begin=0.0):
 
 
 # --- data -------------------------------------------------------------------
-def api(path):
+def request(path):
     req = urllib.request.Request("https://api.github.com" + path,
                                  headers={"Accept": "application/vnd.github+json",
                                           "User-Agent": "profile-stats-card"})
     tok = os.environ.get("GITHUB_TOKEN")
     if tok:
         req.add_header("Authorization", "Bearer " + tok)
-    with urllib.request.urlopen(req, timeout=30) as r:
+    return urllib.request.urlopen(req, timeout=30)
+
+
+def api(path):
+    with request(path) as r:
         return json.load(r)
+
+
+def paged(path):
+    out, page = [], 1
+    while True:
+        chunk = api(f"{path}&per_page=100&page={page}")
+        out += chunk
+        if len(chunk) < 100:
+            return out
+        page += 1
+
+
+def commit_count(full_name, user):
+    """Commits authored by `user` on the repo's default branch (one request: read the last page number)."""
+    try:
+        with request(f"/repos/{full_name}/commits?author={user}&per_page=1") as r:
+            link, body = r.headers.get("Link") or "", json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 409, 451):                       # gone, empty or blocked repo
+            return 0
+        raise
+    m = re.search(r'[?&]page=(\d+)>; rel="last"', link)
+    return int(m.group(1)) if m else len(body)
+
+
+def load_cache():
+    try:
+        with open(CACHE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def count_commits(user, cache):
+    try:
+        full = api("/user").get("login", "").lower() == user.lower()
+    except urllib.error.HTTPError:                          # the Actions token has no /user
+        full = False
+    if full:
+        repos = paged("/user/repos?affiliation=owner,collaborator,organization_member")
+    else:
+        repos = paged(f"/users/{user}/repos?type=owner")
+        seen = {r["full_name"] for r in repos}
+        for name in cache.get("public_collab_repos", []):  # public repos owned by others
+            if name not in seen:
+                try:
+                    repos.append(api(f"/repos/{name}"))
+                except urllib.error.HTTPError:
+                    pass
+    today = datetime.now(timezone.utc).date().isoformat()
+    tally = {False: {"commits": 0, "repos": 0, "counted_on": today},
+             True: {"commits": 0, "repos": 0, "counted_on": today}}
+    collab = []
+    for r in repos:
+        if r.get("fork"):
+            continue
+        n = commit_count(r["full_name"], user)
+        if n:
+            t = tally[bool(r.get("private"))]
+            t["commits"] += n
+            t["repos"] += 1
+        if not r.get("private") and r["owner"]["login"].lower() != user.lower():
+            collab.append(r["full_name"])
+    private = tally[True] if full else cache.get("private", {"commits": 0, "repos": 0, "counted_on": None})
+    return {"public": tally[False], "private": private, "public_collab_repos": sorted(collab)}
 
 
 def collect(user):
     profile = api(f"/users/{user}")
-    repos, page = [], 1
-    while True:
-        chunk = api(f"/users/{user}/repos?per_page=100&page={page}&type=owner&sort=pushed")
-        repos += chunk
-        if len(chunk) < 100:
-            break
-        page += 1
+    repos = paged(f"/users/{user}/repos?type=owner&sort=pushed")
     own = [r for r in repos if not r.get("fork")]
     langs = {}
     for r in own:
@@ -107,12 +178,13 @@ def collect(user):
         "followers": profile.get("followers", 0),
         "since": (profile.get("created_at") or "")[:7],
         "langs": sorted(langs.items(), key=lambda kv: -kv[1]),
+        "commits": count_commits(user, load_cache()),
     }
 
 
 # --- drawing ----------------------------------------------------------------
 def build(d):
-    W, H = 1200, 460
+    W, H = 1200, 580
     top = d["langs"][:6]
     total = sum(v for _, v in top) or 1
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img">',
@@ -129,7 +201,7 @@ def build(d):
          '<feMergeNode in="SourceGraphic"/></feMerge></filter></defs>',
          f'<rect x="1" y="1" width="{W-2}" height="{H-2}" rx="20" fill="url(#sbg)" stroke="#26304d" stroke-width="1.5"/>',
          f'<ellipse cx="330" cy="120" rx="420" ry="230" fill="url(#sgA)"/>',
-         f'<ellipse cx="940" cy="380" rx="360" ry="200" fill="url(#sgB)"/>',
+         f'<ellipse cx="940" cy="430" rx="360" ry="220" fill="url(#sgB)"/>',
          label(600, 48, "GITHUB — BUILT FROM THE API, REFRESHED DAILY", 15.5, "#c7d2fe", ls="3.5"),
          label(600, 72, f"@{USER} · building in public since {d['since']}", 12, "#7f8fb3", font=MONO)]
 
@@ -176,7 +248,38 @@ def build(d):
         o.append(f'<rect x="{lx0}" y="{ly+8}" width="200" height="2" rx="1" fill="#1e293b"/>')
         o.append(f'<rect x="{lx0}" y="{ly+8}" width="{200.0 * v / maxv:.0f}" height="2" rx="1" fill="{col}" opacity=".8"/>')
 
-    o.append(label(600, 432, "no third-party image host — this card is generated from the GitHub API and committed to the repo",
+    # commits band — every commit to date, split public / private
+    pub, priv = d["commits"]["public"], d["commits"]["private"]
+    tot = pub["commits"] + priv["commits"]
+    PUB, PRIV = "#22d3ee", "#f472b6"
+    bx, by, bwid, bht = 86, 396, 1028, 124
+    o.append(f'<rect x="{bx}" y="{by}" width="{bwid}" height="{bht}" rx="16" fill="#8b5cf6" fill-opacity=".06" '
+             f'stroke="#8b5cf6" stroke-opacity=".35"/>')
+    o.append(label(bx + 110, by + 70, f"{tot:,}", 44, "#c4b5fd", font=MONO, weight="800"))
+    o.append(label(bx + 110, by + 96, "COMMITS TILL TODAY", 10.5, "#8c9bbd", font=MONO, weight="700", ls="1.2"))
+    x0, x1, yb = bx + 250, bx + bwid - 40, by + 58
+    span_w = x1 - x0
+    pw = span_w * pub["commits"] / (tot or 1)
+    o.append(f'<defs><clipPath id="cbar"><rect x="{x0}" y="{yb}" width="{span_w}" height="16" rx="8"/></clipPath></defs>')
+    o.append(f'<rect x="{x0}" y="{yb}" width="{span_w}" height="16" rx="8" fill="#1e293b"/>')
+    o.append(f'<g clip-path="url(#cbar)">'
+             f'<rect x="{x0}" y="{yb}" width="{pw:.1f}" height="16" fill="{PUB}" opacity=".9">'
+             f'<animate attributeName="opacity" values=".9;.6;.9" dur="3.6s" repeatCount="indefinite"/></rect>'
+             f'<rect x="{x0 + pw:.1f}" y="{yb}" width="{span_w - pw:.1f}" height="16" fill="{PRIV}" opacity=".9">'
+             f'<animate attributeName="opacity" values=".6;.9;.6" dur="3.6s" repeatCount="indefinite"/></rect>'
+             f'<rect x="{x0 + pw - 1:.1f}" y="{yb}" width="2" height="16" fill="#0d1226"/></g>')
+    o.append(label(x0, yb - 14, f"PUBLIC · {pub['commits']:,} commits · {pub['repos']} repos", 12, PUB,
+                   anchor="start", font=MONO, weight="700"))
+    o.append(label(x1, yb - 14, f"PRIVATE · {priv['commits']:,} commits · {priv['repos']} repos", 12, PRIV,
+                   anchor="end", font=MONO, weight="700"))
+    o.append(label(x0, yb + 36, f"{100.0 * pub['commits'] / (tot or 1):.0f}%", 12, PUB, anchor="start",
+                   font=MONO, weight="800"))
+    o.append(label(x1, yb + 36, f"{100.0 * priv['commits'] / (tot or 1):.0f}%", 12, PRIV, anchor="end",
+                   font=MONO, weight="800"))
+    o.append(label((x0 + x1) / 2, yb + 36, f"default branches · private total as of {priv.get('counted_on') or '—'}",
+                   10.5, "#6b7ba3", font=MONO, weight="500"))
+
+    o.append(label(600, H - 30, "no third-party image host — this card is generated from the GitHub API and committed to the repo",
                    11, "#6b7ba3", font=MONO, weight="500"))
     o.append("</svg>")
     return "".join(o)
@@ -190,5 +293,10 @@ if __name__ == "__main__":
         sys.exit(0)
     with open(OUT, "w") as f:
         f.write(build(data))
+    with open(CACHE, "w") as f:
+        json.dump(data["commits"], f, indent=2)
+        f.write("\n")
+    c = data["commits"]
     print(f"wrote {OUT}: {data['repos']} repos, {data['stars']} stars, "
-          f"{data['followers']} followers, {len(data['langs'])} languages")
+          f"{data['followers']} followers, {len(data['langs'])} languages, "
+          f"{c['public']['commits']} public + {c['private']['commits']} private commits")

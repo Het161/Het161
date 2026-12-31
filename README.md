@@ -365,7 +365,7 @@ flowchart LR
 
 <picture>
   <source media="(min-width: 768px)" srcset="./assets/github-stats-3d.svg">
-  <img width="100%" src="./assets/png/github-stats-3d.png" alt="GitHub stats — repos, stars, followers and top languages" />
+  <img width="100%" src="./assets/png/github-stats-3d.png" alt="GitHub stats — repos, stars, followers, top languages and total commits (public and private)" />
 </picture>
 
 <div align="center">
@@ -414,7 +414,7 @@ python3 assets/generate-stats-card.py Het161
 | [`driftlock-3d.svg`](./assets/driftlock-3d.svg) | A repeating die field being swept, decoy matches fading, the true site locked at 0.43 px |
 | [`clients-3d.svg`](./assets/clients-3d.svg) | Six client sites as isometric browser windows, each with a live pulse and a shine sweep |
 | [`demos-3d.svg`](./assets/demos-3d.svg) | The demo wall — eleven industries, lit one at a time on a rolling cycle |
-| [`github-stats-3d.svg`](./assets/github-stats-3d.svg) | Live repo/star/follower counts and a 3D language chart, regenerated daily by [`stats.yml`](./.github/workflows/stats.yml) |
+| [`github-stats-3d.svg`](./assets/github-stats-3d.svg) | Live repo/star/follower counts, a 3D language chart and total commits split public/private, regenerated daily by [`stats.yml`](./.github/workflows/stats.yml) |
 
 </details>
 

@@ -21,14 +21,16 @@ jobs:
 
       - name: Generate stats card
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional STATS_TOKEN secret (a token of yours that can read private repos)
+          # also recounts private commits; without it the last private total is kept.
+          GITHUB_TOKEN: ${{ secrets.STATS_TOKEN || secrets.GITHUB_TOKEN }}
         run: python3 assets/generate-stats-card.py ${{ github.repository_owner }}
 
       - name: Commit & Push
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
-          git add assets/github-stats-3d.svg
+          git add assets/github-stats-3d.svg assets/commit-stats.json
           git diff --cached --quiet && echo "no changes" && exit 0
           git commit -m "chore: refresh github stats card"
           git pull --rebase origin main
